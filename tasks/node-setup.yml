@@ -1,6 +1,14 @@
 ---
+# The join command only exists when the control plane is in the same run, so
+# check first: a joined node run on its own with --limit must not need it.
+- name: Check if node has already joined the cluster.
+  stat:
+    path: /etc/kubernetes/kubelet.conf
+  register: kubernetes_kubelet_conf
+
 - name: Join node to Kubernetes control plane.
   shell: >
     {{ kubernetes_join_command }}
     creates=/etc/kubernetes/kubelet.conf
+  when: not kubernetes_kubelet_conf.stat.exists
   tags: ['skip_ansible_lint']
