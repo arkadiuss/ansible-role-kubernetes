@@ -131,6 +131,20 @@ Extra args to pass to the generated `kubeadm join` command during K8s node initi
 ### Additional variables
 
 ```yaml
+kubernetes_control_plane_init: true
+```
+
+Whether a control-plane host without `/etc/kubernetes/admin.conf` runs `kubeadm init`. Set it to `false` once the cluster exists. Such a host then joins the cluster with `kubeadm join --control-plane` instead, so adding a control-plane host to the inventory cannot create a second cluster. The join goes through an initialized control-plane host, which must be in the same run, and needs `controlPlaneEndpoint` in `kubernetes_config_cluster_configuration`. That host generates a certificate key, uploads the control-plane certificates encrypted with it, and creates a 30-minute bootstrap token. The joining host gets them in a `JoinConfiguration` written to `kubernetes_kubeadm_join_config_file_path`, removed again after the join. Hosts join one at a time.
+
+```yaml
+kubernetes_control_plane_taints:
+  - key: node-role.kubernetes.io/control-plane
+    effect: NoSchedule
+```
+
+Taints a joining control-plane host registers with. The control-plane taint is replaced, not added to, so keep it in the list when adding others.
+
+```yaml
 kubernetes_allow_pods_on_control_plane: true
 ```
 

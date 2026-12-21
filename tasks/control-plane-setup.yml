@@ -21,6 +21,16 @@
   notify: restart kubelet
   when: kubernetes_init_stat.stat.exists and kubeadm_config_file is changed
 
+- name: Refuse to initialize a new cluster unless allowed
+  fail:
+    msg: >-
+      This control-plane host is not initialized, and kubernetes_control_plane_init
+      is false, so kubeadm init would create a second cluster. Its join to the
+      existing control plane did not complete.
+  when:
+    - not kubernetes_init_stat.stat.exists
+    - not kubernetes_control_plane_init | bool
+
 - name: Initialize Kubernetes control plane with kubeadm init
   command: >
     kubeadm init

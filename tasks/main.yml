@@ -37,6 +37,13 @@
     - kubernetes_role == 'control_plane'
     - kubernetes_init_stat.stat.exists
 
+# Join further control-plane hosts to the existing cluster.
+- include_tasks: control-plane-join.yml
+  when:
+    - kubernetes_role == 'control_plane'
+    - not kubernetes_init_stat.stat.exists
+    - not kubernetes_control_plane_init | bool
+
 # Set up control plane (first time init).
 - include_tasks: control-plane-setup.yml
   when: kubernetes_role == 'control_plane'

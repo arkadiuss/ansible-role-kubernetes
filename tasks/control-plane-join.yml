@@ -1,0 +1,85 @@
+---
+# Joins a control-plane host that is not initialized to the existing cluster,
+# through a control-plane host in the same run that is. Runs only when
+# kubernetes_control_plane_init is false, see defaults/main.yml.
+
+- name: Find an initialized control-plane host to join through.
+  set_fact:
+    kubernetes_join_source: >-
+      {{ ansible_play_hosts
+         | map('extract', hostvars)
+         | selectattr('kubernetes_role', 'equalto', 'control_plane')
+         | selectattr('kubernetes_init_stat.stat.exists')
+         | map(attribute='inventory_hostname')
+         | first | default('') }}
+
+- name: Require an initialized control-plane host in this run.
+  fail:
+    msg: >-
+      {{ inventory_hostname }} has to join the existing control plane, but no
+      initialized control-plane host is in this run. Add one to --limit.
+  when: kubernetes_join_source | length == 0
+
+- name: Require the cluster's control-plane endpoint.
+  fail:
+    msg: >-
+      Joining a control-plane host needs controlPlaneEndpoint in
+      kubernetes_config_cluster_configuration.
+  when: kubernetes_config_cluster_configuration.controlPlaneEndpoint is not defined
+
+# One key for every host joining in this run. Uploading again with a new key
+# would invalidate the one a host that has not joined yet was given.
+- name: Generate the certificate key.
+  command: kubeadm certs certificate-key
+  register: kubernetes_certificate_key
+  changed_when: false
+  run_once: true
+  delegate_to: "{{ kubernetes_join_source }}"
+  no_log: true
+
+- name: Upload the control-plane certificates, encrypted with that key.
+  command: >
+    kubeadm init phase upload-certs --upload-certs
+    --certificate-key {{ kubernetes_certificate_key.stdout }}
+  run_once: true
+  delegate_to: "{{ kubernetes_join_source }}"
+  no_log: true
+
+- name: Create a short-lived bootstrap token.
+  command: kubeadm token create --ttl 30m --print-join-command
+  register: kubernetes_control_plane_join_command
+  changed_when: true
+  run_once: true
+  delegate_to: "{{ kubernetes_join_source }}"
+  no_log: true
+
+- name: Join the existing control plane.
+  block:
+    - name: Write the join configuration.
+      template:
+        src: kubeadm-join-config.j2
+        dest: "{{ kubernetes_kubeadm_join_config_file_path }}"
+        mode: '0600'
+      no_log: true
+
+    # One at a time: kubeadm adds each etcd member as a learner and promotes
+    # it before the next may join.
+    - name: Join with kubeadm.
+      command: kubeadm join --config {{ kubernetes_kubeadm_join_config_file_path }}
+      register: kubernetes_control_plane_join
+      throttle: 1
+
+    - name: Print the join output.
+      debug:
+        var: kubernetes_control_plane_join.stdout_lines
+        verbosity: 1
+  always:
+    - name: Remove the join configuration, it holds the token and the certificate key.
+      file:
+        path: "{{ kubernetes_kubeadm_join_config_file_path }}"
+        state: absent
+
+- name: Check that the host is now initialized.
+  stat:
+    path: /etc/kubernetes/admin.conf
+  register: kubernetes_init_stat

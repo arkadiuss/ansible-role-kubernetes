@@ -14,6 +14,19 @@ kubernetes_version_rhel_package: '1.35'
 
 kubernetes_role: control_plane
 
+# Whether a control-plane host that is not initialized yet runs kubeadm init.
+# Set to false once a cluster exists: such a host then joins it with
+# kubeadm join --control-plane, through an initialized control-plane host in
+# the same run.
+kubernetes_control_plane_init: true
+
+# Taints a joining control-plane host registers with.
+kubernetes_control_plane_taints:
+  - key: node-role.kubernetes.io/control-plane
+    effect: NoSchedule
+
+kubernetes_kubeadm_join_config_file_path: /root/kubeadm-join-config.yaml
+
 # This is deprecated. Please use kubernetes_config_kubelet_configuration instead.
 kubernetes_kubelet_extra_args: ""
 

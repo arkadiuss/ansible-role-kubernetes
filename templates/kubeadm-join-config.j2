@@ -1,0 +1,18 @@
+{% set join_args = kubernetes_control_plane_join_command.stdout | split %}
+apiVersion: kubeadm.k8s.io/{{ kubernetes_config_kubeadm_apiversion }}
+kind: JoinConfiguration
+discovery:
+  bootstrapToken:
+    apiServerEndpoint: "{{ kubernetes_config_cluster_configuration.controlPlaneEndpoint }}"
+    token: "{{ join_args[join_args.index('--token') + 1] }}"
+    caCertHashes:
+      - "{{ join_args[join_args.index('--discovery-token-ca-cert-hash') + 1] }}"
+nodeRegistration:
+  name: "{{ ansible_facts['nodename'] }}"
+  taints:
+{{ kubernetes_control_plane_taints | to_nice_yaml(indent=2) | trim | indent(4, first=true) }}
+controlPlane:
+  localAPIEndpoint:
+    advertiseAddress: "{{ kubernetes_apiserver_advertise_address | default(ansible_facts.default_ipv4.address, true) }}"
+    bindPort: 6443
+  certificateKey: "{{ kubernetes_certificate_key.stdout }}"
