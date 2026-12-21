@@ -4,14 +4,17 @@
 # To upgrade multiple versions, change kubernetes_version incrementally
 # and run the playbook for each step.
 
-- name: Get current cluster version
-  command: kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.kubeletVersion}'
-  register: kubelet_version_output
+# The API server's version, not a node's kubelet: kubelets may lag behind,
+# and the first node listed need not be this one.
+- name: Get current control plane version
+  command: kubectl version -o json
+  register: kubernetes_server_version_output
   changed_when: false
 
 - name: Parse current and target versions
   set_fact:
-    kubernetes_current_minor: "{{ kubelet_version_output.stdout | regex_replace('^v(\\d+)\\.(\\d+).*', '\\2') | int }}"
+    kubernetes_current_version: "{{ (kubernetes_server_version_output.stdout | from_json).serverVersion.gitVersion }}"
+    kubernetes_current_minor: "{{ (kubernetes_server_version_output.stdout | from_json).serverVersion.gitVersion | regex_replace('^v(\\d+)\\.(\\d+).*', '\\2') | int }}"
     kubernetes_target_minor: "{{ kubernetes_version.split('.')[1] | int }}"
 
 - name: Fail if trying to skip minor versions
@@ -60,7 +63,7 @@
         daemon_reload: true
 
     - name: Wait for node to be ready
-      command: kubectl get nodes -o jsonpath='{.items[0].status.conditions[?(@.type=="Ready")].status}'
+      command: kubectl get node {{ ansible_facts['nodename'] }} -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}'
       register: node_ready
       until: node_ready.stdout == "True"
       retries: 30
