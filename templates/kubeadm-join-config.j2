@@ -16,3 +16,7 @@ controlPlane:
     advertiseAddress: "{{ kubernetes_apiserver_advertise_address | default(ansible_facts.default_ipv4.address, true) }}"
     bindPort: 6443
   certificateKey: "{{ kubernetes_certificate_key.stdout }}"
+{% if kubernetes_kubeadm_patches %}
+patches:
+  directory: "{{ kubernetes_kubeadm_patches_dir }}"
+{% endif %}

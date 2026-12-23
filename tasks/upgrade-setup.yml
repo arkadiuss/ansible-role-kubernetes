@@ -45,7 +45,9 @@
       changed_when: false
 
     - name: Apply kubeadm upgrade
-      command: "kubeadm upgrade apply {{ kubeadm_target_version.stdout }} --yes"
+      command: >
+        kubeadm upgrade apply {{ kubeadm_target_version.stdout }} --yes
+        {{ '--patches ' ~ kubernetes_kubeadm_patches_dir if kubernetes_kubeadm_patches else '' }}
 
     - name: Upgrade kubelet and kubectl packages
       apt:

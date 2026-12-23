@@ -1,0 +1,47 @@
+---
+- name: Create the kubeadm patches directory.
+  file:
+    path: "{{ kubernetes_kubeadm_patches_dir }}"
+    state: directory
+    mode: '0700'
+  when: kubernetes_kubeadm_patches | length > 0
+
+- name: Deploy the kubeadm patches.
+  copy:
+    content: "{{ item.value | to_nice_yaml(indent=2) }}"
+    dest: "{{ kubernetes_kubeadm_patches_dir }}/{{ item.key }}.yaml"
+    mode: '0600'
+  loop: "{{ kubernetes_kubeadm_patches | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: kubernetes_kubeadm_patches_result
+
+- name: Find patch files no longer configured.
+  find:
+    paths: "{{ kubernetes_kubeadm_patches_dir }}"
+    patterns: "*.yaml"
+    excludes: "{{ kubernetes_kubeadm_patches.keys() | map('regex_replace', '$', '.yaml') | list }}"
+  register: kubernetes_kubeadm_patches_stale
+
+- name: Remove patch files no longer configured.
+  file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ kubernetes_kubeadm_patches_stale.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+# Static pod patches are applied by kubeadm upgrade. CoreDNS is reapplied
+# here, so a changed patch takes effect without one.
+- name: Apply changed CoreDNS patches to the running cluster.
+  command: >
+    kubeadm upgrade apply phase addon coredns
+    --patches {{ kubernetes_kubeadm_patches_dir }}
+  run_once: true
+  when:
+    - kubernetes_init_stat.stat.exists
+    - kubernetes_kubeadm_patches_result.results
+      | selectattr('changed')
+      | map(attribute='item.key')
+      | select('match', 'corednsdeployment')
+      | list | length > 0

@@ -7,6 +7,7 @@ Battle-tested fork of [geerlingguy/ansible-role-kubernetes](https://github.com/g
 - **Control plane upgrades** (`upgrade-setup.yml`): Handles `kubeadm upgrade` one minor version at a time. Detects current cluster version, validates the upgrade gap, upgrades kubeadm/kubelet/kubectl, restarts kubelet, waits for node readiness, and updates CNI networking.
 - **Cilium CNI support** (`cilium-setup.yml`): Installs and upgrades Cilium via `cilium-cli` (downloaded from GitHub releases — no Helm binary required). Handles idempotent install/upgrade: skips upgrade when neither the CLI version (`kubernetes_cilium_cli_version`) nor the Helm values (`kubernetes_cilium_values`) have changed. kube-proxy is skipped at `kubeadm init` time when `cni: 'cilium'` is set. `kubernetes_cilium_values.hubble.export.static` enables Hubble flow log export to `/var/run/cilium/hubble/events.log`, tailed by the OTel Collector, with a `fieldMask` limiting each record to the fields the Splunk network dashboard reads, see `platform/otel-collector/README.md`.
 - **Day-2 kubelet config sync**: Changes to `kubernetes_config_kubelet_configuration` are automatically synced to the cluster ConfigMap and applied to the node on subsequent playbook runs (not just during `kubeadm init`).
+- **kubeadm patches** (`kubeadm-patches.yml`): `kubernetes_kubeadm_patches` is written to `kubernetes_kubeadm_patches_dir` on control-plane hosts and used by `kubeadm init`, `join` and `upgrade apply`. A changed `corednsdeployment` patch is applied to the running cluster straight away.
 - **Strict ARP**: Enabled `strictARP` in kube-proxy IPVS configuration (skipped automatically when using Cilium).
 - **kubeadm config template fixes**: Removed duplicate `apiVersion` entries, added conditional sections for kubelet and kube-proxy configuration.
 - **Ubuntu compatibility**: Tests and fixes for newer Ubuntu versions.
@@ -106,6 +107,13 @@ kubernetes_config_kube_proxy_configuration: {}
 ```
 
 Options to configure kubelet's proxy configuration in the `KubeProxyConfiguration` section of the kubelet configuration.
+
+```yaml
+kubernetes_kubeadm_patches: {}
+kubernetes_kubeadm_patches_dir: /etc/kubernetes/patches
+```
+
+[kubeadm patches](https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/control-plane-flags/#patches), keyed by file name without extension (`target[suffix][+patchtype]`), for example `corednsdeployment` or `kube-apiserver0+merge`. Static pod patches take effect at the next `kubeadm upgrade`.
 
 ### Variables to configure kubeadm and kubelet through command-line-options
 

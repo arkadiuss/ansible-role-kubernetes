@@ -27,6 +27,14 @@ kubernetes_control_plane_taints:
 
 kubernetes_kubeadm_join_config_file_path: /root/kubeadm-join-config.yaml
 
+# kubeadm patches, keyed by file name without extension
+# (target[suffix][+patchtype]), used by kubeadm init, join and upgrade.
+kubernetes_kubeadm_patches: {}
+kubernetes_kubeadm_patches_dir: /etc/kubernetes/patches
+kubernetes_kubeadm_patches_config: >-
+  {{ {'patches': {'directory': kubernetes_kubeadm_patches_dir}}
+     if kubernetes_kubeadm_patches else {} }}
+
 # This is deprecated. Please use kubernetes_config_kubelet_configuration instead.
 kubernetes_kubelet_extra_args: ""
 

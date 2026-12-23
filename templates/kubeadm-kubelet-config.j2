@@ -2,7 +2,7 @@
 apiVersion: kubeadm.k8s.io/{{ kubernetes_config_kubeadm_apiversion }}
 kind: InitConfiguration
 apiVersion: kubeadm.k8s.io/v1beta4
-{{ kubernetes_config_init_configuration | to_nice_yaml }}
+{{ kubernetes_config_init_configuration | combine(kubernetes_kubeadm_patches_config) | to_nice_yaml }}
 ---
 apiVersion: kubeadm.k8s.io/{{ kubernetes_config_kubeadm_apiversion }}
 kind: ClusterConfiguration
